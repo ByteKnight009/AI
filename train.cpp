@@ -42,7 +42,7 @@ int main()
         std::cout << "Epoch " << e << " | Loss: " << total_loss / xs.size() << std::endl;
     }
 
-    if (mlp.save("bigram_model.txt"))
+    if (mlp.save("model_weights.txt"))
     {
         std::cout << "Saved model to bigram_model.txt" << std::endl;
     }
