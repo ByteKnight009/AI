@@ -5,7 +5,7 @@ int main()
     std::vector<char> itos = itos_mapping();
 
     MLP mlp({27, 27,27});
-    if (!mlp.load("bigram_model.txt"))
+    if (!mlp.load("model_weights.txt"))
     {
         std::cerr << "Could not load bigram_model.txt. Run train first." << std::endl;
         return 1;
