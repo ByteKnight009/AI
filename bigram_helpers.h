@@ -8,6 +8,11 @@
 #include "MLP.h"
 #include <cmath>
 #include <random>
+#include <deque>
+#include "embedding.h"
+#include <random>
+
+inline constexpr int VOCAB = 27, BLOCK = 3, DIM = 10, HIDDEN = 100;
 
 std::unordered_map<std::string, int> count_bigrams(const std::vector<std::string> &padded_names)
 {
@@ -97,7 +102,25 @@ std::pair<std::vector<int>, std::vector<int>> mapping_input_output(const std::ve
     }
     return {xs, ys};
 }
+std::pair<std::vector<std::vector<int>>, std::vector<int>>create_data_set(const std::vector<std::string> &padded_names,const std::unordered_map<char, int> &stoi, int context_window_size)
+{
+    std::vector<std::vector<int>> X;
+    std::vector<int> Y;
 
+    for (const std::string &name : padded_names)
+    {
+        std::vector<int> ctx(context_window_size, 0); // reset to "..." for every name
+        for (size_t i = 1; i < name.size(); i++)      // name[0] is the leading '.', already in ctx
+        {
+            int ix = stoi.at(name[i]);
+            X.push_back(ctx);
+            Y.push_back(ix);
+            ctx.erase(ctx.begin()); // slide the window
+            ctx.push_back(ix);
+        }
+    }
+    return {X, Y};
+}
 std::vector<double> encode(const int num)
 {
     std::vector<double> X(27, 0);
@@ -123,29 +146,26 @@ std::vector<double> softmax(const std::vector<double> &logits)
     return probs;
 }
 
-std::string generate_name(MLP &mlp, const std::vector<char> &itos, std::mt19937 &gen)
+std::string generate_name(Embedding &emb, MLP &mlp, const std::vector<char> &itos, std::mt19937 &gen)
 {
+    std::vector<int> ctx(BLOCK, 0); // start with ... (three '.' tokens)
     std::string name;
-    int ix = 0;
+
     while (true)
     {
-        std::vector<double> logits = mlp.forward(encode(ix));
-        std::vector<double> probs = softmax(logits);
-
+        std::vector<double> probs = softmax(mlp.forward(emb.forward(ctx)));
         std::discrete_distribution<int> dist(probs.begin(), probs.end());
-        ix = dist(gen);
+        int ix = dist(gen);
 
         if (ix == 0)
-        {
             break;
-        }
         name += itos[ix];
 
-        if (name.size() > 30) // safety stop
-        {
+        ctx.erase(ctx.begin()); // slide the window
+        ctx.push_back(ix);
+
+        if (name.size() > 30)
             break;
-        }
     }
     return name;
 }
-

@@ -5,8 +5,8 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
-#include<fstream>
-#include<iomanip>
+#include <fstream>
+#include <iomanip>
 
 class Dense_Layer
 {
@@ -71,6 +71,11 @@ public:
                 post_activn_output[i] = 1.0 / (1.0 + std::exp(-pre_activation_output[i]));
             }
         }
+        else if (activation_fn == "Tanh")
+        {
+            for (int i = 0; i < fan_out; i++)
+                post_activn_output[i] = std::tanh(pre_activation_output[i]);
+        }
         return post_activn_output;
     }
 
@@ -90,6 +95,14 @@ public:
             {
                 double a = 1.0 / (1.0 + std::exp(-pre_activation_output[i]));
                 del[i] = d_out[i] * (a * (1.0 - a));
+            }
+        }
+        else if (activation_fn == "Tanh")
+        {
+            for (int i = 0; i < fan_out; i++)
+            {
+                double a = std::tanh(pre_activation_output[i]);
+                del[i] = d_out[i] * (1.0 - a * a);
             }
         }
 
@@ -185,13 +198,13 @@ class MLP
     std::vector<Dense_Layer> layers;
 
 public:
-    MLP(const std::vector<int> &topology)
+    MLP(const std::vector<int> &topology,const std::string &hidden_act)
     {
         for (int i = 0; i < topology.size() - 1; i++)
         {
             if (i < topology.size() - 2)
             {
-                Dense_Layer l(topology[i], topology[i + 1], "Sigmoid");
+                Dense_Layer l(topology[i], topology[i + 1],hidden_act);
                 layers.push_back(l);
             }
             else
@@ -211,14 +224,14 @@ public:
         }
         return current_signal;
     }
-
-    void backward(const std::vector<double> &grad_loss)
+    std::vector<double> backward(const std::vector<double> &grad_loss)
     {
         std::vector<double> current_grad = grad_loss;
         for (int i = layers.size() - 1; i >= 0; i--)
         {
             current_grad = layers[i].backward_pass(current_grad);
         }
+        return current_grad;
     }
     void update(double lr)
     {

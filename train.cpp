@@ -1,5 +1,6 @@
 #include "bigram_helpers.h"
-#include<numeric>
+#include "Embedding.h"
+#include <numeric>
 
 int main()
 {
@@ -7,12 +8,14 @@ int main()
     std::vector<std::string> padded_names = add_tokens(names, '.');
 
     std::unordered_map<char, int> stoi = stoi_mapping();
-    auto in_out = mapping_input_output(padded_names, stoi);
-    std::vector<int> xs = in_out.first;
+    auto in_out = create_data_set(padded_names, stoi, BLOCK);
+    std::vector<std::vector<int>> xs = in_out.first;
     std::vector<int> ys = in_out.second;
-    std::cout << "Training on " << xs.size() << " bigrams" << std::endl;
+    std::cout << "Training on " << xs.size() << " examples" << std::endl;
 
-    MLP mlp({27, 27, 27});
+    Embedding emb(VOCAB, DIM);
+    MLP mlp({BLOCK * DIM, HIDDEN, VOCAB}, "Tanh");
+
     double lr = 0.05;
     int epochs = 3;
 
@@ -29,26 +32,41 @@ int main()
         {
             size_t j = order[k];
 
-            std::vector<double> logits = mlp.forward(encode(xs[j]));
+            // forward
+            std::vector<double> e_out = emb.forward(xs[j]);
+            std::vector<double> logits = mlp.forward(e_out);
             std::vector<double> probs = softmax(logits);
             total_loss += -std::log(std::max(probs[ys[j]], 1e-12));
 
+            // gradient of the loss w.r.t. the logits
             std::vector<double> grad = probs;
             grad[ys[j]] -= 1.0;
 
-            mlp.backward(grad);
+            // backward
+            std::vector<double> grad_emb = mlp.backward(grad);
+            emb.backward(grad_emb);
+
+            // update
             mlp.update(lr);
+            emb.update(lr);
+
+            if ((k + 1) % 50000 == 0)
+                std::cout << "  epoch " << e << " | " << k + 1 << " examples | avg loss so far: "
+                          << total_loss / (k + 1) << std::endl;
         }
         std::cout << "Epoch " << e << " | Loss: " << total_loss / xs.size() << std::endl;
     }
 
-    if (mlp.save("model_weights.txt"))
-    {
-        std::cout << "Saved model to bigram_model.txt" << std::endl;
-    }
+    // save both parts
+    std::ofstream emb_out("embedding.txt");
+    emb_out << std::setprecision(17);
+    emb.save(emb_out);
+    emb_out.close();
+
+    if (mlp.save("mlp_weights.txt") && emb_out)
+        std::cout << "Saved embedding.txt and mlp_weights.txt" << std::endl;
     else
-    {
         std::cerr << "Error: could not save model" << std::endl;
-    }
+
     return 0;
 }
