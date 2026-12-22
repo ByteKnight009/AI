@@ -5,3 +5,6 @@ __pycache__/
 *.exe
 *.obj
 *.o
+
+Deep_learning/mydir/
+Deep_learning/untitled_project/
